@@ -6,7 +6,9 @@ import com.rinkynooble.lathe.Placement;
 import com.rinkynooble.lathe.Registration;
 import com.rinkynooble.lathe.Shape;
 import com.rinkynooble.lathe.block.Eighth;
+import com.rinkynooble.lathe.block.ElbowSplit;
 import com.rinkynooble.lathe.block.LatheEighthBlock;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
 import com.rinkynooble.lathe.block.LatheQuarterBlock;
 import com.rinkynooble.lathe.block.LatheVerticalSlabBlock;
 import com.rinkynooble.lathe.block.LatheVerticalStairBlock;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
@@ -35,8 +38,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Server checks for quarters, eighths, and vertical stairs fitting their neighbours (0.3.0). Run from
- * {@link VerifyServer}; never shipped.
+ * Server checks for quarters, eighths, and vertical stairs fitting their neighbours (0.3.0), and elbows (0.4.0).
+ * Run from {@link VerifyServer}; never shipped.
  */
 final class VerifyPieces {
     private VerifyPieces() {
@@ -116,6 +119,7 @@ final class VerifyPieces {
                     name + ": a quarter or nothing isn't an eighth");
             report.check(block.defaultBlockState().getValue(LatheEighthBlock.EIGHTH) == Eighth.BOTTOM_NORTH_EAST, name + ": default state is bottom_north_east");
         }
+        checkElbowShapes(report);
         for (Material material : materials(Shape.VSTAIRS)) {
             LatheVerticalStairBlock block = (LatheVerticalStairBlock) material.block(Shape.VSTAIRS);
             for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -124,6 +128,67 @@ final class VerifyPieces {
             }
             report.check(block.byMask(QuarterEdge.NORTH_WEST.mask()) == null && block.byMask(Octants.FULL) == null,
                     material.sourceId + " vstairs: a quarter or a full block isn't vertical stairs");
+        }
+    }
+
+    /** Every three eighths in an L, flat or standing: the 24 masks with three eighths that all lie in one half. */
+    static Set<Integer> elbowMasks() {
+        Set<Integer> masks = new HashSet<>();
+        for (int mask = 0; mask < 256; mask++) {
+            if (Integer.bitCount(mask) != 3) continue;
+            for (Direction side : Direction.values()) {
+                if ((mask & ~Octants.half(side)) == 0) masks.add(mask);
+            }
+        }
+        return masks;
+    }
+
+    /** All 24 elbows: three eighths in an L in the half holding the bend, all different, all of the Ls, turned and flipped. */
+    private static void checkElbowShapes(Report report) {
+        report.check(materials(Shape.ELBOW).size() >= 3, "the test rules make elbows for three blocks");
+        Set<Integer> allLs = elbowMasks();
+        report.check(allLs.size() == 24, "there are 24 ways to put three eighths in an L (got " + allLs.size() + ")");
+        for (Material material : materials(Shape.ELBOW)) {
+            LatheElbowBlock block = (LatheElbowBlock) material.block(Shape.ELBOW);
+            String name = material.sourceId + " elbow";
+            List<BlockState> states = block.getStateDefinition().getPossibleStates();
+            report.check(states.size() == 48, name + ": 24 elbows, dry and waterlogged (got " + states.size() + " states)");
+            Set<Integer> masks = new HashSet<>();
+            for (BlockState state : states) {
+                if (state.getValue(LatheElbowBlock.WATERLOGGED)) continue;
+                Eighth bend = state.getValue(LatheElbowBlock.EIGHTH);
+                ElbowSplit split = state.getValue(LatheElbowBlock.SPLIT);
+                int mask = ShapeBlock.mask(state); // read back from the block's VoxelShape
+                String at = name + " " + bend + " " + split;
+                masks.add(mask);
+                report.check(mask == LatheElbowBlock.mask(bend, split) && Integer.bitCount(mask) == 3, at + ": three eighths, as its mask says");
+                int half = Octants.half(bend.side(split.axis));
+                report.check((mask & ~half) == 0, at + ": all in the " + bend.side(split.axis) + " half");
+                int arms = 0;
+                for (Direction.Axis axis : Direction.Axis.values()) {
+                    if (axis != split.axis) arms |= 1 << (bend.index() ^ Octants.flip(axis));
+                }
+                report.check(mask == (bend.bit() | arms), at + ": the bend and an arm along each of the other two axes");
+                report.check(block.byMask(mask) == state, at + ": found again from its mask");
+                for (Rotation rotation : Rotation.values()) {
+                    report.check(ShapeBlock.mask(state.rotate(rotation)) == VerifyServer.rotateMask(mask, rotation), at + " rotated " + rotation + " turns its eighths");
+                }
+                for (Mirror mirror : Mirror.values()) {
+                    report.check(ShapeBlock.mask(state.mirror(mirror)) == VerifyServer.mirrorMask(mask, mirror), at + " mirrored " + mirror + " flips its eighths");
+                }
+            }
+            report.check(masks.size() == 24, name + ": 24 different elbows (got " + masks.size() + ")");
+            report.check(masks.equals(allLs), name + ": every L of three eighths is one of them");
+            report.check(block.byMask(Octants.FULL) == null && block.byMask(Octants.half(Direction.UP)) == null && block.byMask(0) == null
+                    && block.byMask(Eighth.TOP_NORTH_EAST.bit()) == null && block.byMask(QuarterEdge.NORTH_WEST.mask()) == null
+                    && block.byMask(Octants.FULL & ~Eighth.TOP_NORTH_EAST.bit()) == null && block.byMask(-1) == null && block.byMask(256) == null,
+                    name + ": a full block, a slab, an inner corner, a quarter, an eighth or nothing isn't an elbow");
+            // Three eighths not in one half: a diagonal L across the block isn't an elbow.
+            int across = Eighth.BOTTOM_NORTH_WEST.bit() | Eighth.BOTTOM_NORTH_EAST.bit() | Eighth.TOP_SOUTH_EAST.bit();
+            report.check(block.byMask(across) == null, name + ": three eighths not in one half aren't an elbow");
+            BlockState item = block.defaultBlockState();
+            report.check(item.getValue(LatheElbowBlock.EIGHTH) == Eighth.BOTTOM_NORTH_WEST && item.getValue(LatheElbowBlock.SPLIT) == ElbowSplit.NS,
+                    name + ": default state is the standing bottom_north_west ns");
         }
     }
 
@@ -215,6 +280,73 @@ final class VerifyPieces {
         report.check(touching, "every quarter and eighth placed by aim touches the face clicked");
         report.check(quartersReached.size() == 12, "every one of the 12 quarters can be placed by aim (got " + quartersReached + ")");
         report.check(eighthsReached.size() == 8, "every one of the 8 eighths can be placed by aim (got " + eighthsReached + ")");
+        checkElbowAimMaths(report);
+    }
+
+    /**
+     * Elbows: near a corner of the face, lying flat on it with the bend in that corner; anywhere else standing up
+     * against the nearest edge, the bend against the face at the end aimed nearer.
+     */
+    private static void checkElbowAimMaths(Report report) {
+        record L(Direction face, Vec3 local, Eighth bend, ElbowSplit split) {
+        }
+        List<L> cases = List.of(
+                // Floor: flat at the corners; standing against an edge, the pole at the end aimed nearer.
+                new L(Direction.UP, new Vec3(0.9, 0, 0.1), Eighth.BOTTOM_NORTH_EAST, ElbowSplit.UD),
+                new L(Direction.UP, new Vec3(0.1, 0, 0.9), Eighth.BOTTOM_SOUTH_WEST, ElbowSplit.UD),
+                new L(Direction.UP, new Vec3(0.3, 0, 0.1), Eighth.BOTTOM_NORTH_WEST, ElbowSplit.NS),
+                new L(Direction.UP, new Vec3(0.7, 0, 0.1), Eighth.BOTTOM_NORTH_EAST, ElbowSplit.NS),
+                new L(Direction.UP, new Vec3(0.9, 0, 0.4), Eighth.BOTTOM_NORTH_EAST, ElbowSplit.EW),
+                new L(Direction.UP, new Vec3(0.1, 0, 0.6), Eighth.BOTTOM_SOUTH_WEST, ElbowSplit.EW),
+                new L(Direction.UP, new Vec3(0.55, 0, 0.4), Eighth.BOTTOM_NORTH_EAST, ElbowSplit.NS), // the centre: the nearest edge
+                new L(Direction.UP, new Vec3(0.8, -0.5, 0.2), Eighth.BOTTOM_NORTH_EAST, ElbowSplit.UD), // a bottom slab's top face
+                // Ceiling.
+                new L(Direction.DOWN, new Vec3(0.1, 1, 0.1), Eighth.TOP_NORTH_WEST, ElbowSplit.UD),
+                new L(Direction.DOWN, new Vec3(0.3, 1, 0.9), Eighth.TOP_SOUTH_WEST, ElbowSplit.NS),
+                // A wall to the north (its south face): flat against it at the corners; shelves and poles at the edges.
+                new L(Direction.SOUTH, new Vec3(0.9, 0.9, 0), Eighth.TOP_NORTH_EAST, ElbowSplit.NS),
+                new L(Direction.SOUTH, new Vec3(0.3, 0.9, 0), Eighth.TOP_NORTH_WEST, ElbowSplit.UD),
+                new L(Direction.SOUTH, new Vec3(0.1, 0.3, 0), Eighth.BOTTOM_NORTH_WEST, ElbowSplit.EW),
+                // A wall to the west (its east face), to the south and to the east.
+                new L(Direction.EAST, new Vec3(0, 0.1, 0.9), Eighth.BOTTOM_SOUTH_WEST, ElbowSplit.EW),
+                new L(Direction.EAST, new Vec3(0, 0.9, 0.6), Eighth.TOP_SOUTH_WEST, ElbowSplit.UD),
+                new L(Direction.NORTH, new Vec3(0.2, 0.8, 1), Eighth.TOP_SOUTH_WEST, ElbowSplit.NS),
+                new L(Direction.WEST, new Vec3(1, 0.6, 0.1), Eighth.TOP_NORTH_EAST, ElbowSplit.NS));
+        for (L c : cases) {
+            int got = Placement.elbowByAim(c.face, c.local);
+            int expected = LatheElbowBlock.mask(c.bend, c.split);
+            report.check(got == expected, "elbow by aim on " + c.face + " at " + c.local + ": " + c.bend + " " + c.split
+                    + " (got " + Integer.toHexString(got) + ", expected " + Integer.toHexString(expected) + ")");
+        }
+        Set<Integer> allLs = elbowMasks();
+        Set<Integer> reached = new HashSet<>();
+        boolean touching = true, valid = true;
+        for (Direction face : Direction.values()) {
+            for (int i = 0; i < 10; i++) {
+                for (int j = 0; j < 10; j++) {
+                    double u = 0.05 + i * 0.1, v = 0.05 + j * 0.1;
+                    double w = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1;
+                    Vec3 local = switch (face.getAxis()) {
+                        case X -> new Vec3(w, u, v);
+                        case Y -> new Vec3(u, w, v);
+                        case Z -> new Vec3(u, v, w);
+                    };
+                    int mask = Placement.elbowByAim(face, local);
+                    reached.add(mask);
+                    if (!allLs.contains(mask)) valid = false;
+                    if ((mask & Octants.half(face.getOpposite())) == 0) touching = false;
+                }
+            }
+        }
+        report.check(valid, "every elbow by aim is an L of three eighths");
+        report.check(touching, "every elbow placed by aim touches the face clicked");
+        report.check(reached.size() == 24, "every one of the 24 elbows can be placed by aim (got " + reached.size() + ")");
+        // From a floor alone: the 4 flat ones and the 8 standing with a foot on it.
+        Set<Integer> fromFloor = new HashSet<>();
+        for (int i = 0; i < 10; i++) {
+            for (int j = 0; j < 10; j++) fromFloor.add(Placement.elbowByAim(Direction.UP, new Vec3(0.05 + i * 0.1, 0, 0.05 + j * 0.1)));
+        }
+        report.check(fromFloor.size() == 12, "a floor gives 12 elbows by aim: 4 flat, 8 standing (got " + fromFloor.size() + ")");
     }
 
     // ---- Fitting the neighbours, in the world ----
@@ -287,7 +419,47 @@ final class VerifyPieces {
         fit(level, report, oneSlab, quarterItem, null);
         fit(level, report, oneSlab, eighthItem, null);
         fit(level, report, oneSlab, vstairsItem, null);
+        checkElbowFitting(level, report, material, l, oneSlab, floor, below, stone);
         VerifyServer.clearAround(level, gap(level));
+    }
+
+    /**
+     * Elbows fit their neighbours: the overlap first (stairs and a vertical slab meeting), then everything covered
+     * together (two beams turning a corner, a pole meeting a beam); otherwise, and sneaking, by aim.
+     */
+    private static void checkElbowFitting(ServerLevel level, Report report, Material material, Scene l, Scene oneSlab,
+                                          Neighbour floor, BlockPos below, BlockState stone) {
+        if (!material.has(Shape.ELBOW)) {
+            report.check(false, "the test rules have elbows for " + material.sourceId);
+            return;
+        }
+        LatheElbowBlock elbow = (LatheElbowBlock) material.block(Shape.ELBOW);
+        LatheQuarterBlock quarter = (LatheQuarterBlock) material.block(Shape.QUARTER);
+        Item elbowItem = material.items.get(Shape.ELBOW);
+        // A beam coming from the west along the north edge, one from the south along the east edge: the bend joins them.
+        Scene corner = new Scene("two beams turning a corner", List.of(floor,
+                new Neighbour(new BlockPos(-1, 0, 0), quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.BOTTOM_NORTH)),
+                new Neighbour(new BlockPos(0, 0, 1), quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.BOTTOM_EAST))), below, -0.1, -0.15);
+        // A pole below at the north-west and a beam to the east along the north edge: the pole turns into the beam.
+        Scene poleBeam = new Scene("a pole below and a beam beside", List.of(new Neighbour(new BlockPos(0, -2, 0), stone),
+                new Neighbour(below, quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.NORTH_WEST)),
+                new Neighbour(new BlockPos(1, 0, 0), quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.BOTTOM_NORTH))), below, -0.15, -0.1);
+        // Stairs to the east (facing north) and a vertical slab to the north against its west side: where the stairs'
+        // profile and the wall overlap.
+        Scene stairsWall = new Scene("stairs beside and a vertical slab behind", List.of(floor,
+                new Neighbour(new BlockPos(1, 0, 0), material.block(Shape.STAIRS).defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH)),
+                new Neighbour(new BlockPos(0, 0, -1), material.block(Shape.VSLAB).defaultBlockState().setValue(LatheVerticalSlabBlock.FACING, Direction.WEST))),
+                below, 0.1, -0.15);
+        fit(level, report, corner, elbowItem, elbowState(elbow, Eighth.BOTTOM_NORTH_EAST, ElbowSplit.UD));
+        fit(level, report, poleBeam, elbowItem, elbowState(elbow, Eighth.BOTTOM_NORTH_WEST, ElbowSplit.NS));
+        fit(level, report, stairsWall, elbowItem, elbowState(elbow, Eighth.BOTTOM_NORTH_WEST, ElbowSplit.EW));
+        // Neighbours calling for some other piece (a pole or vertical stairs; a slab): by aim.
+        fit(level, report, l, elbowItem, null);
+        fit(level, report, oneSlab, elbowItem, null);
+    }
+
+    private static BlockState elbowState(LatheElbowBlock elbow, Eighth bend, ElbowSplit split) {
+        return elbow.defaultBlockState().setValue(LatheElbowBlock.EIGHTH, bend).setValue(LatheElbowBlock.SPLIT, split);
     }
 
     private static BlockPos gap(ServerLevel level) {
@@ -382,6 +554,18 @@ final class VerifyPieces {
                 eighthItem, eighth.defaultBlockState().setValue(LatheEighthBlock.EIGHTH, Eighth.BOTTOM_SOUTH_WEST)));
         clicks.add(new Click("eighth on a wall, aiming top east", gap.north(), Direction.SOUTH, new Vec3(0.8, 0.8, 0),
                 eighthItem, eighth.defaultBlockState().setValue(LatheEighthBlock.EIGHTH, Eighth.TOP_NORTH_EAST)));
+        if (material.has(Shape.ELBOW)) {
+            LatheElbowBlock elbow = (LatheElbowBlock) material.block(Shape.ELBOW);
+            Item elbowItem = material.items.get(Shape.ELBOW);
+            clicks.add(new Click("elbow on a floor's north-east corner: lying flat, bent there", gap.below(), Direction.UP, new Vec3(0.9, 0, 0.1),
+                    elbowItem, elbowState(elbow, Eighth.BOTTOM_NORTH_EAST, ElbowSplit.UD)));
+            clicks.add(new Click("elbow on a floor's north edge, west end: standing, its pole at the west", gap.below(), Direction.UP, new Vec3(0.3, 0, 0.1),
+                    elbowItem, elbowState(elbow, Eighth.BOTTOM_NORTH_WEST, ElbowSplit.NS)));
+            clicks.add(new Click("elbow on a ceiling's south edge, west end: hanging, its pole at the west", gap.above(), Direction.DOWN, new Vec3(0.3, 1, 0.9),
+                    elbowItem, elbowState(elbow, Eighth.TOP_SOUTH_WEST, ElbowSplit.NS)));
+            clicks.add(new Click("elbow on a wall's top edge, west end: a shelf against the wall", gap.north(), Direction.SOUTH, new Vec3(0.3, 0.9, 0),
+                    elbowItem, elbowState(elbow, Eighth.TOP_NORTH_WEST, ElbowSplit.UD)));
+        }
         for (Click click : clicks) {
             VerifyServer.clearAround(level, gap);
             level.setBlock(click.clicked, Blocks.STONE.defaultBlockState(), 3);
@@ -392,7 +576,9 @@ final class VerifyPieces {
         }
 
         // In water they're waterlogged.
-        for (Item item : List.of(quarterItem, eighthItem)) {
+        List<Item> waterItems = new ArrayList<>(List.of(quarterItem, eighthItem));
+        if (material.has(Shape.ELBOW)) waterItems.add(material.items.get(Shape.ELBOW));
+        for (Item item : waterItems) {
             VerifyServer.clearAround(level, gap);
             level.setBlock(gap.below(), Blocks.STONE.defaultBlockState(), 3);
             level.setBlock(gap, Blocks.WATER.defaultBlockState(), 3);
@@ -404,8 +590,10 @@ final class VerifyPieces {
 
         // Mined with a pickaxe, each drops one of itself.
         BlockPos base = VerifyServer.testSite(level);
-        for (BlockState state : List.of(quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.TOP_SOUTH),
-                eighth.defaultBlockState().setValue(LatheEighthBlock.EIGHTH, Eighth.TOP_NORTH_WEST))) {
+        List<BlockState> mined = new ArrayList<>(List.of(quarter.defaultBlockState().setValue(LatheQuarterBlock.EDGE, QuarterEdge.TOP_SOUTH),
+                eighth.defaultBlockState().setValue(LatheEighthBlock.EIGHTH, Eighth.TOP_NORTH_WEST)));
+        if (material.has(Shape.ELBOW)) mined.add(elbowState((LatheElbowBlock) material.block(Shape.ELBOW), Eighth.TOP_SOUTH_EAST, ElbowSplit.EW));
+        for (BlockState state : mined) {
             VerifyServer.reset(level, base);
             Item item = state.getBlock().asItem();
             VerifyServer.breakAt(level, player, base.above(), state, new Vec3(base.getX() + 0.5, base.getY() + 3.6, base.getZ() + 0.5), 90.0F);

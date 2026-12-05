@@ -1,6 +1,6 @@
 # Lathe
 
-Lathe is a mod for modpack makers, for Forge, NeoForge and Fabric. It makes slabs, vertical slabs, stairs, vertical stairs, corners, quarters and eighths for the blocks you list, and only those. Each shape is a real block with its own stable id, looks like its source block, mines and sounds like it, and can be used in Lost Cities palettes.
+Lathe is a mod for modpack makers, for Forge, NeoForge and Fabric. It makes slabs, vertical slabs, stairs, vertical stairs, corners, quarters, eighths and elbows for the blocks you list, and only those. Each shape is a real block with its own stable id, looks like its source block, mines and sounds like it, and can be used in Lost Cities palettes.
 
 It was made for the ABZA modpack, whose city palettes use BetterBlockZ (1,498 full blocks, no slabs or stairs), but it works with any mod's full blocks.
 
@@ -14,8 +14,9 @@ It was made for the ABZA modpack, whose city palettes use BetterBlockZ (1,498 fu
 | 26.3 | Loader 0.19.3+, Fabric API 0.160.5+ | 26.3.0.0-beta+ | 66+ | 25 |
 
 - One jar per loader and row, named `lathe-<loader>-<minecraft>-<version>.jar`: `lathe-neoforge-1.21.1-0.3.0.jar` covers 1.21 and 1.21.1, `lathe-fabric-26.1-0.3.0.jar` covers 26.1 to 26.1.2. Minecraft 1.21.2 to 1.21.10 have no jar.
+- **Elbows are new in 0.4.0, which so far is built for the 1.20 and 1.20.1 row only** (`lathe-forge-1.20.1-0.4.0.jar`, `lathe-fabric-1.20.1-0.4.0.jar`). The 1.21 and later jars are 0.3.0: they don't know the word `elbows`, so they log `unknown word 'elbows'` and make the line's other shapes. Everything else below is the same on every jar.
 - Quilt only where a Quilted Fabric API exists: 1.20.x, and 1.21 and 1.21.1 with QFAPI 11.0.0-alpha.3 (an alpha). There's none for 1.21.11 or 26.x.
-- The same rules files, ids and block states on every loader and version (see [Loaders and versions](#loaders-and-versions))
+- The same rules files, ids and block states on every loader and version, elbows aside (see [Loaders and versions](#loaders-and-versions))
 - Needed on both the client and the server, with the same rules (see [Same rules on both sides](#same-rules-on-both-sides))
 - License: 0BSD
 
@@ -46,7 +47,7 @@ One block per line, the shapes first. `#` starts a comment.
 
 ```
 # Shapes vanilla doesn't have
-slab stairs vslab vstairs corners quarters eighths minecraft:calcite
+slab stairs vslab vstairs corners quarters eighths elbows minecraft:calcite
 slab vslab minecraft:*_concrete
 slab vstairs minecraft:glass nocombine
 ```
@@ -60,6 +61,7 @@ slab vstairs minecraft:glass nocombine
 | `corners` | Corner pieces for joining stairs and vertical stairs: a block minus one eighth (inner), or half a block plus one eighth on the other side (outer). One block holds all 32 pieces as states. |
 | `quarters` | A quarter of a block running the length of one edge: half a vertical slab. Upright poles (where two vertical slabs overlap in an L) and beams lying along x or z (where a floor or ceiling slab meets a wall slab). One block holds all 12 as states. |
 | `eighths` | One eighth of a block (where three slabs overlap). One block holds all 8 as states. |
+| `elbows` | Three eighths in an L, in one half of the block: lying flat (two beams meeting at a corner, the top step of an inner stair on its own) or standing up (a pole with a foot, a beam turning down into a pole). One block holds all 24 as states. New in 0.4.0. |
 
 | Option | What it does |
 |---|---|
@@ -84,9 +86,10 @@ lathe:minecraft__calcite_vstairs
 lathe:minecraft__calcite_corner
 lathe:minecraft__calcite_quarter
 lathe:minecraft__calcite_eighth
+lathe:minecraft__calcite_elbow
 ```
 
-The rule words `corners`, `quarters` and `eighths` are plural; the ids end in `_corner`, `_quarter` and `_eighth`.
+The rule words `corners`, `quarters`, `eighths` and `elbows` are plural; the ids end in `_corner`, `_quarter`, `_eighth` and `_elbow`.
 
 They're built from the source's id alone, so they never change between Lathe versions and Lost Cities palettes and worlds can rely on them.
 
@@ -99,6 +102,7 @@ They're built from the source's id alone, so they never change between Lathe ver
 | Corner | `eighth`, `type`, `waterlogged` (see [Corner states](#corner-states)) |
 | Quarter | `edge`, `waterlogged` (see [Quarter and eighth states](#quarter-and-eighth-states)) |
 | Eighth | `eighth`, `waterlogged` |
+| Elbow | `eighth`, `split`, `waterlogged` (see [Elbow states](#elbow-states)) |
 
 When a slab item places both kinds of slab (a rule with both `slab` and `vslab`), vertical slabs have no item of their own: they drop the slab item and pick-block gives it. When a rule has `vslab` without `slab`, the vertical slab gets its own item, `lathe:<...>_vslab`.
 
@@ -127,6 +131,18 @@ A quarter's `edge` names the edge of the block it runs along by its two sides, i
 
 `lathe:minecraft__calcite_quarter[edge=bottom_north]` is a beam lying along the bottom north edge: where a floor slab meets a wall slab on the north. An eighth's `eighth` takes the same 8 values as a corner's. Quarters and eighths never change shape when their neighbours change.
 
+### Elbow states
+
+An elbow is three eighths in an L. `eighth` is the bend, the eighth both arms of the L share (the same 8 values as a corner's). `split` says which half of the block the L lies in, named as the corner's outer types are: the half that holds the bend, split up-down, east-west or north-south.
+
+| `split` | The L lies in | Looks like | Count |
+|---|---|---|---|
+| `ud` | the bottom or top half | lying flat: two beams meeting at a corner, or the top step of an inner stair on its own | 8 |
+| `ew` | the east or west half | standing up, seen from the east or west: a pole with a foot, or a beam turning down into a pole | 8 |
+| `ns` | the north or south half | standing up, seen from the north or south | 8 |
+
+The arms run from the bend along the two axes other than the split's, so the eighth across the half from the bend is the one left out. `lathe:minecraft__calcite_elbow[eighth=bottom_north_west,split=ns]` stands in the north half: a pole at the north-west with a foot at the bottom north-east. `[eighth=top_south_east,split=ud]` lies in the top half without its top north-west eighth: the top step of an inner stair. All 24 combinations are valid and all are different pieces, and they are every way three eighths can make an L. Elbows never change shape when their neighbours change.
+
 ## Lost Cities
 
 Use the ids with a state in a palette, as for any block:
@@ -138,12 +154,13 @@ Use the ids with a state in a palette, as for any block:
 {"char": "k", "block": "lathe:minecraft__calcite_corner[eighth=top_south_west,type=outer_ns]"},
 {"char": "q", "block": "lathe:minecraft__calcite_quarter[edge=north_east]"},
 {"char": "e", "block": "lathe:minecraft__calcite_eighth[eighth=bottom_south_west]"},
+{"char": "l", "block": "lathe:minecraft__calcite_elbow[eighth=bottom_north_west,split=ns]"},
 {"char": "_", "block": "lathe:minecraft__white_concrete_slab[type=top]"}
 ```
 
-Stairs, vertical slabs, vertical stairs, corners, quarters and eighths are in `lostcities:rotatable` (stairs through `minecraft:stairs`), so Lost Cities turns them in the parts it rotates: building fronts, scattered buildings, highways, bridges and railways. Lost Cities doesn't rotate ordinary building parts; their palettes name each facing.
+Stairs, vertical slabs, vertical stairs, corners, quarters, eighths and elbows are in `lostcities:rotatable` (stairs through `minecraft:stairs`), so Lost Cities turns them in the parts it rotates: building fronts, scattered buildings, highways, bridges and railways. Lost Cities doesn't rotate ordinary building parts; their palettes name each facing.
 
-Stairs (vanilla's, and Lathe's, which are vanilla's) reshape from their neighbours, so a palette's `shape=inner_left` turns back into straight stairs at the first block update unless the neighbours are stairs that agree. Corners, quarters and eighths have fixed states: the piece a palette names is the piece that stays.
+Stairs (vanilla's, and Lathe's, which are vanilla's) reshape from their neighbours, so a palette's `shape=inner_left` turns back into straight stairs at the first block update unless the neighbours are stairs that agree. Corners, quarters, eighths and elbows have fixed states: the piece a palette names is the piece that stays.
 
 ## Placing, breaking and combining
 
@@ -156,7 +173,7 @@ When a rule has only `slab`, slabs place as vanilla (top or bottom by the half o
 
 **Placing stairs** works as vanilla.
 
-**Fitting the neighbours.** Vertical stairs, corners, quarters and eighths look at the blocks around the spot first. For each of the six neighbours, Lathe takes the eighths of its shape that touch the shared face (any block's shape, not only Lathe's). A face that's neither empty nor whole is extended through the new block as a prism. Where the prisms *overlap*, or everything they cover *together*, is the piece the neighbours call for. Each kind uses it as below; when the result isn't one of its pieces (one neighbour, no neighbours, or neighbours calling for some other piece), it goes by aim.
+**Fitting the neighbours.** Vertical stairs, corners, quarters, eighths and elbows look at the blocks around the spot first. For each of the six neighbours, Lathe takes the eighths of its shape that touch the shared face (any block's shape, not only Lathe's). A face that's neither empty nor whole is extended through the new block as a prism. Where the prisms *overlap*, or everything they cover *together*, is the piece the neighbours call for. Each kind uses it as below; when the result isn't one of its pieces (one neighbour, no neighbours, or neighbours calling for some other piece), it goes by aim.
 
 **Vertical stairs:**
 
@@ -178,6 +195,11 @@ When a rule has only `slab`, slabs place as vanilla (top or bottom by the half o
 
 - **Not sneaking:** the overlap, when three slabs meet around the spot.
 - **Sneaking, or nothing to fit:** against the face you click, in the quarter of the face you aim at.
+
+**Elbows:**
+
+- **Not sneaking:** the overlap if that's an elbow, else everything covered together if that's an elbow. Two beams meeting at a corner make the flat elbow that turns from one into the other; a pole below and a beam beside make the standing elbow where the pole turns into the beam; stairs beside a vertical slab make the elbow where the stairs' profile meets the wall.
+- **Sneaking, or nothing to fit:** by aim. Aiming near a corner of the face you click (more than a quarter block from its centre both ways) lays the elbow flat on the face, bent in that corner. Anywhere else stands it up against the nearest edge, its bend against the face at the end of that edge you aim nearer: on a floor, a pole at that end with a foot along the edge. A floor gives the 4 flat elbows and the 8 standing ones; a ceiling the same upside down; walls give the rest, so all 24 can be placed.
 
 While you hold a Lathe item, the outline of the piece it would place is drawn as well as the block you aim at.
 
@@ -215,10 +237,10 @@ Names come from the source's name in the game's language: "Calcite Slab", "Calci
 
 Generated into a data pack held in memory, always on:
 
-- **Stonecutter**, from the source: 2 slabs, 1 stairs, 2 vertical slabs (when they have their own item), 1 vertical stairs, 1 corner, 4 quarters, 8 eighths. Quarters and eighths have no recipe back.
+- **Stonecutter**, from the source: 2 slabs, 1 stairs, 2 vertical slabs (when they have their own item), 1 vertical stairs, 1 corner, 4 quarters, 8 eighths, 2 elbows. Quarters, eighths and elbows have no recipe back.
 - **Crafting**: two slabs back into the source block (stacked; side by side for vertical slabs with their own item).
-- **Loot**: each shape drops itself (every corner, quarter and eighth drops one of itself); a double slab drops two; explosions may destroy some, as with vanilla slabs. (26.3 changed the loot table format; Lathe writes the new one, with the same drops.)
-- **Tags**: `minecraft:slabs` and `minecraft:stairs` (blocks and items); `lostcities:rotatable` for vertical slabs, vertical stairs, corners, quarters and eighths (none of these are in `minecraft:slabs` or `minecraft:stairs`); the source's tool tags (`minecraft:mineable/*`, `minecraft:needs_*_tool`, and on Forge `forge:needs_*_tool`, on NeoForge `neoforge:needs_*_tool`, on Fabric `fabric:needs_tool_level_*` and `fabric:mineable/*`), read from the tag files in every mod's jar, nested tags included.
+- **Loot**: each shape drops itself (every corner, quarter, eighth and elbow drops one of itself); a double slab drops two; explosions may destroy some, as with vanilla slabs. (26.3 changed the loot table format; Lathe writes the new one, with the same drops.)
+- **Tags**: `minecraft:slabs` and `minecraft:stairs` (blocks and items); `lostcities:rotatable` for vertical slabs, vertical stairs, corners, quarters, eighths and elbows (none of these are in `minecraft:slabs` or `minecraft:stairs`); the source's tool tags (`minecraft:mineable/*`, `minecraft:needs_*_tool`, and on Forge `forge:needs_*_tool`, on NeoForge `neoforge:needs_*_tool`, on Fabric `fabric:needs_tool_level_*` and `fabric:mineable/*`), read from the tag files in every mod's jar, nested tags included.
 
 Sources without an item get no recipes.
 
@@ -333,8 +355,8 @@ The dev runs need mods that aren't in the repo:
 
 Dev-only checks live in `common/src/verify` (shared) and each port's `src/verify` (its glue), and are never shipped. Run them per port, like `gradlew :forge-1.20.1:runVerifyServer` or `gradlew :fabric-1.20.1:runVerifyClient`. Both ports run the same checks; the test rules (in `run-server/config/lathe/` and `run/config/lathe/` of each port) use BetterBlockZ's blocks on Forge and vanilla blocks on Fabric, in the same roles.
 
-- `gradlew runVerifyServer` starts a headless server in `run-server/` with the rules in `run-server/config/lathe/`, runs the checks, writes `run-server/lathe-verify.txt` and stops. It checks every shape of every rule against its source (hardness, light, sound, map colour, tool needs, see-through-ness, mining speed and harvesting with several tools, tool tags), that no shape ticks or has a block entity, loot for every state, stonecutter and crafting recipes, slab, stairs and Lost Cities tags, the placement maths, placing and half-breaking with a player in the world (drops counted), and that nothing about Lathe was logged as an error. For corners it checks all 32 pieces' shapes, that rotating and mirroring each one turns its eighths the same way, the placing maths, and placing in the world: upside-down stairs along a wall with vertical stairs below, with and without sneaking, in all four rotations, with Lathe's and vanilla stairs, then by aim on an open floor and beside a single slab. For quarters and eighths it checks all 12 and 8 pieces the same way, the aim maths on floors, ceilings and walls (and that every piece can be reached), and fitting in the world in all four rotations: both kinds of L of vertical slabs (a pole, or vertical stairs with the vertical stairs item), a beam continued end-on, a pole and vertical stairs stacked, three slabs meeting (an eighth), sneaking going by aim, neighbours calling for some other piece, water and drops. Then it swaps some of Lost Cities' default palette entries for Lathe shapes with states (corners, quarters and eighths mixed in), generates 160 Lost Cities building chunks, counts the shapes placed, and runs Lost Cities' own rotation code on them.
-- `gradlew runVerifyClient` (add `-PwithRenderers` for Embeddium and Oculus) joins `run/saves/lathe-test` (a copy of the verify server's world), checks that every state of every shape has a model whose faces use the source's textures, shading, tint, ambient occlusion and render layer, checks item models and names, builds a gallery of every shape next to its source, of all 32 corner pieces, and of all 12 quarters and 8 eighths, takes screenshots into `run/screenshots/`, and places and half-breaks through the real client: an outer corner and (sneaking) an inner corner where stairs meet vertical stairs, two poles closing an L of vertical slabs (next to the same L left empty), a beam along a floor-wall edge continued end-on, and an eighth where three slabs meet. It writes `run/lathe-verify-client.txt` and quits.
+- `gradlew runVerifyServer` starts a headless server in `run-server/` with the rules in `run-server/config/lathe/`, runs the checks, writes `run-server/lathe-verify.txt` and stops. It checks every shape of every rule against its source (hardness, light, sound, map colour, tool needs, see-through-ness, mining speed and harvesting with several tools, tool tags), that no shape ticks or has a block entity, loot for every state, stonecutter and crafting recipes, slab, stairs and Lost Cities tags, the placement maths, placing and half-breaking with a player in the world (drops counted), and that nothing about Lathe was logged as an error. For corners it checks all 32 pieces' shapes, that rotating and mirroring each one turns its eighths the same way, the placing maths, and placing in the world: upside-down stairs along a wall with vertical stairs below, with and without sneaking, in all four rotations, with Lathe's and vanilla stairs, then by aim on an open floor and beside a single slab. For quarters and eighths it checks all 12 and 8 pieces the same way, the aim maths on floors, ceilings and walls (and that every piece can be reached), and fitting in the world in all four rotations: both kinds of L of vertical slabs (a pole, or vertical stairs with the vertical stairs item), a beam continued end-on, a pole and vertical stairs stacked, three slabs meeting (an eighth), sneaking going by aim, neighbours calling for some other piece, water and drops. For elbows (0.4.0) the same: all 24 pieces (and that they are every L of three eighths), the aim maths with every piece reachable, and fitting in all four rotations: two beams turning a corner, a pole meeting a beam, stairs beside a vertical slab. Then it swaps some of Lost Cities' default palette entries for Lathe shapes with states (corners, quarters, eighths and elbows mixed in), generates 160 Lost Cities building chunks, counts the shapes placed, and runs Lost Cities' own rotation code on them.
+- `gradlew runVerifyClient` (add `-PwithRenderers` for Embeddium and Oculus) joins `run/saves/lathe-test` (a copy of the verify server's world), checks that every state of every shape has a model whose faces use the source's textures, shading, tint, ambient occlusion and render layer, checks item models and names, builds a gallery of every shape next to its source, of all 32 corner pieces, of all 12 quarters and 8 eighths, and of all 24 elbows, takes screenshots into `run/screenshots/`, and places and half-breaks through the real client: an outer corner and (sneaking) an inner corner where stairs meet vertical stairs, two poles closing an L of vertical slabs (next to the same L left empty), a beam along a floor-wall edge continued end-on, an eighth where three slabs meet, an elbow where two beams turn a corner, and an elbow standing on an open floor by aim. It writes `run/lathe-verify-client.txt` and quits.
 - `gradlew :fabric-1.20.1:remapVerifyJar` builds the Fabric checks as a mod of their own (`fabric-1.20.1/build/libs/lathe-fabric-1.20.1-<version>-verify.jar`). Put it with Lathe's jar in a real Fabric or Quilt server's `mods/`, with the vanilla test rules, Lost Cities' Fabric port and Forge Config API Port, and start the server with `-Dlathe.verify=true`: it runs the same server checks on the real game, writes `lathe-verify.txt` and stops.
 
 ### `versions/` (1.21 and later)

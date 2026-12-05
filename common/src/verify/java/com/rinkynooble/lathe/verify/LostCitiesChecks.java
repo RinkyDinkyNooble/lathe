@@ -112,6 +112,8 @@ public final class LostCitiesChecks implements VerifyPlatform.LostCities {
         report.check(quarters > 0, "Lost Cities placed Lathe quarters from a palette string with a state (" + quarters + ")");
         long eighths = found.entrySet().stream().filter(e -> e.getKey().contains("_eighth}")).mapToLong(Map.Entry::getValue).sum();
         report.check(eighths > 0, "Lost Cities placed Lathe eighths from a palette string with a state (" + eighths + ")");
+        long elbows = found.entrySet().stream().filter(e -> e.getKey().contains("_elbow}")).mapToLong(Map.Entry::getValue).sum();
+        report.check(elbows > 0, "Lost Cities placed Lathe elbows from a palette string with a state (" + elbows + ")");
 
         // Lost Cities turns rotatable blocks in rotated parts (fronts, scattered buildings, highways, railways)
         // with LostCityTerrainFeature.transformBlockState. Run it on Lathe's states.

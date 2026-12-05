@@ -13,7 +13,9 @@ public enum Shape {
     /** One block holding the 12 quarters (upright poles and lying beams) as states. */
     QUARTER("quarters", "quarter", "Quarter"),
     /** One block holding the 8 eighths as states. */
-    EIGHTH("eighths", "eighth", "Eighth");
+    EIGHTH("eighths", "eighth", "Eighth"),
+    /** One block holding the 24 elbows (three eighths in an L) as states. */
+    ELBOW("elbows", "elbow", "Elbow");
 
     /** The word in a rules file. */
     public final String word;
@@ -39,7 +41,7 @@ public enum Shape {
         return null;
     }
 
-    /** The rule words, for messages: "slab, vslab, stairs, vstairs, corners, quarters, eighths". */
+    /** The rule words, for messages: "slab, vslab, stairs, vstairs, corners, quarters, eighths, elbows". */
     public static String words() {
         StringBuilder words = new StringBuilder();
         for (Shape shape : values()) {

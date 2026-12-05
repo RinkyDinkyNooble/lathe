@@ -6,5 +6,6 @@
   "lathe.shape.vstairs": "%s Vertical Stairs",
   "lathe.shape.corner": "%s Corner",
   "lathe.shape.quarter": "%s Quarter",
-  "lathe.shape.eighth": "%s Eighth"
+  "lathe.shape.eighth": "%s Eighth",
+  "lathe.shape.elbow": "%s Elbow"
 }

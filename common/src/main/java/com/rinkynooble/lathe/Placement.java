@@ -2,6 +2,8 @@ package com.rinkynooble.lathe;
 
 import com.rinkynooble.lathe.block.CornerType;
 import com.rinkynooble.lathe.block.Eighth;
+import com.rinkynooble.lathe.block.ElbowSplit;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
 import com.rinkynooble.lathe.block.LatheVerticalSlabBlock;
 import com.rinkynooble.lathe.block.QuarterEdge;
 import com.rinkynooble.lathe.block.ShapeBlock;
@@ -142,7 +144,7 @@ public final class Placement {
         return existing != null && piece(context, material) == existing.getOpposite();
     }
 
-    // ---- Fitting the neighbours: corners, quarters, eighths, vertical stairs ----
+    // ---- Fitting the neighbours: corners, quarters, eighths, elbows, vertical stairs ----
 
     /**
      * A neighbour's face profile pushed through this block: the eighths of this block lined up with the eighths of
@@ -237,6 +239,31 @@ public final class Placement {
                     : (local.get(axis) < 0.5 ? 0 : 1);
         }
         return Eighth.of(xyz[0], xyz[1], xyz[2]);
+    }
+
+    /**
+     * The elbow when the neighbours don't decide, as its mask (see {@link LatheElbowBlock#mask}).
+     * Aiming near a corner of the clicked face (both offsets from its centre more than a quarter block) lays the
+     * elbow flat on the face with its bend in that corner. Anywhere else stands it up against the nearest edge, in
+     * the half on that side, with its bend against the face at the end of that edge the player aims nearer: on a
+     * floor, a pole at that end with a foot along the edge.
+     *
+     * @param face  the face clicked
+     * @param local the hit, relative to the block the elbow goes into
+     */
+    public static int elbowByAim(Direction face, Vec3 local) {
+        Direction against = face.getOpposite();
+        Direction.Axis[] plane = plane(face.getAxis());
+        double da = local.get(plane[0]) - 0.5, db = local.get(plane[1]) - 0.5;
+        if (Math.abs(da) > 0.25 && Math.abs(db) > 0.25) {
+            return LatheElbowBlock.mask(Eighth.of(against, side(plane[0], da), side(plane[1], db)),
+                    ElbowSplit.of(face.getAxis()));
+        }
+        Direction edge = nearestEdge(face, local);
+        Direction.Axis other = plane[0] == edge.getAxis() ? plane[1] : plane[0];
+        Direction end = side(other, local.get(other) - 0.5);
+        return LatheElbowBlock.mask(Eighth.of(against, edge, end),
+                ElbowSplit.of(edge.getAxis()));
     }
 
     /** The two axes lying in a face across {@code axis}. */

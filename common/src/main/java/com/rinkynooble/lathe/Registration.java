@@ -2,6 +2,7 @@ package com.rinkynooble.lathe;
 
 import com.rinkynooble.lathe.block.LatheCornerBlock;
 import com.rinkynooble.lathe.block.LatheEighthBlock;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
 import com.rinkynooble.lathe.block.LatheQuarterBlock;
 import com.rinkynooble.lathe.block.LatheSlabBlock;
 import com.rinkynooble.lathe.block.LatheStairBlock;
@@ -95,6 +96,7 @@ public final class Registration {
                 case CORNER -> new LatheCornerBlock(material);
                 case QUARTER -> new LatheQuarterBlock(material);
                 case EIGHTH -> new LatheEighthBlock(material);
+                case ELBOW -> new LatheElbowBlock(material);
             };
             material.blocks.put(shape, block);
             made.put(shape, block);

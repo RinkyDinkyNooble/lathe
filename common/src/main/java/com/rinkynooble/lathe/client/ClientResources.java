@@ -14,6 +14,8 @@ import com.rinkynooble.lathe.block.CornerType;
 import com.rinkynooble.lathe.block.Eighth;
 import com.rinkynooble.lathe.block.LatheCornerBlock;
 import com.rinkynooble.lathe.block.LatheEighthBlock;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
+import com.rinkynooble.lathe.block.ElbowSplit;
 import com.rinkynooble.lathe.block.LatheQuarterBlock;
 import com.rinkynooble.lathe.block.LatheVerticalSlabBlock;
 import com.rinkynooble.lathe.block.LatheVerticalStairBlock;
@@ -118,6 +120,8 @@ public final class ClientResources {
             // An upright pole and an eighth at that same corner.
             case QUARTER -> state.setValue(LatheQuarterBlock.EDGE, QuarterEdge.NORTH_EAST);
             case EIGHTH -> state.setValue(LatheEighthBlock.EIGHTH, Eighth.BOTTOM_NORTH_EAST);
+            // Standing in the north half: a pole at the north-west with a foot toward the corner nearest the viewer.
+            case ELBOW -> state.setValue(LatheElbowBlock.EIGHTH, Eighth.BOTTOM_NORTH_WEST).setValue(LatheElbowBlock.SPLIT, ElbowSplit.NS);
         };
     }
 

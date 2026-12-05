@@ -99,16 +99,17 @@ public final class VerifyServer {
     }
 
     /**
-     * Corners, quarters and eighths share a character with slabs (Lost Cities' "blocks" list: the slab half the
-     * time, the others a quarter of the time each): the characters a palette names them with in practice aren't in
-     * the parts nearest spawn.
+     * Corners, quarters, eighths and elbows share a character with slabs (Lost Cities' "blocks" list: the slab half
+     * the time, the others sharing the rest): the characters a palette names them with in practice aren't in the
+     * parts nearest spawn.
      */
     public static Map<String, List<String>> paletteMixes() {
         return Map.of(
             "_", List.of("lathe:" + material() + "_corner[eighth=top_north_east,type=outer_ns]",
                     "lathe:" + material() + "_quarter[edge=bottom_north]"),
             "=", List.of("lathe:" + material() + "_corner[eighth=bottom_south_west,type=inner]",
-                    "lathe:" + material() + "_eighth[eighth=bottom_south_east]"));
+                    "lathe:" + material() + "_eighth[eighth=bottom_south_east]",
+                    "lathe:" + material() + "_elbow[eighth=bottom_north_west,split=ns]"));
     }
 
     private static Map<ResourceLocation, byte[]> palettePackFiles() {
@@ -128,10 +129,13 @@ public final class VerifyServer {
                 List<String> all = new java.util.ArrayList<>();
                 all.add(swap);
                 all.addAll(mix);
-                for (String block : all) {
+                for (int i = 0; i < all.size(); i++) {
+                    String block = all.get(i);
                     JsonObject weighted = new JsonObject();
-                    // Lost Cities fills 128 slots in order: half for the slab, the rest shared.
-                    weighted.addProperty("random", block.equals(swap) ? 64 : 64 / mix.size());
+                    // Lost Cities fills 128 slots in order (they must add up to 128): half for the slab, the rest
+                    // shared, the last mixed piece taking what's left over.
+                    int share = 64 / mix.size();
+                    weighted.addProperty("random", i == 0 ? 64 : i == all.size() - 1 ? 64 - share * (mix.size() - 1) : share);
                     weighted.addProperty("block", block);
                     blocks.add(weighted);
                 }
@@ -244,8 +248,8 @@ public final class VerifyServer {
                 expected.put(state.setValue(LatheVerticalSlabBlock.TYPE, VerticalSlabType.SINGLE), 1);
                 expected.put(state.setValue(LatheVerticalSlabBlock.TYPE, VerticalSlabType.DOUBLE), 2);
             }
-            // Every corner, quarter and eighth drops one of itself.
-            case CORNER, QUARTER, EIGHTH -> block.getStateDefinition().getPossibleStates().forEach(s -> expected.put(s, 1));
+            // Every corner, quarter, eighth and elbow drops one of itself.
+            case CORNER, QUARTER, EIGHTH, ELBOW -> block.getStateDefinition().getPossibleStates().forEach(s -> expected.put(s, 1));
             default -> expected.put(state, 1);
         }
         for (Map.Entry<BlockState, Integer> entry : expected.entrySet()) {
@@ -270,6 +274,7 @@ public final class VerifyServer {
                 case SLAB, VSLAB -> 2;
                 case QUARTER -> 4;
                 case EIGHTH -> 8;
+                case ELBOW -> 2;
                 default -> 1;
             };
             report.check(result.is(material.items.get(shape)) && result.getCount() == count, name + ": stonecutter makes " + count + " (got " + result + ")");
@@ -707,6 +712,8 @@ public final class VerifyServer {
                 {"lathe:" + material() + "_quarter[edge=bottom_north]", "edge=bottom_east"},
                 {"lathe:" + material() + "_quarter[edge=top_west]", "edge=top_north"},
                 {"lathe:" + material() + "_eighth[eighth=bottom_north_east]", "eighth=bottom_south_east"},
+                {"lathe:" + material() + "_elbow[eighth=bottom_north_west,split=ns]", "eighth=bottom_north_east,split=ew"},
+                {"lathe:" + material() + "_elbow[eighth=top_south_east,split=ud]", "eighth=top_south_west,split=ud"},
                 {"lathe:" + material() + "_slab[type=top]", null},
         };
         for (String[] c : cases) {

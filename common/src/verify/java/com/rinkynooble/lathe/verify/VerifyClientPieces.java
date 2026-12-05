@@ -4,7 +4,9 @@ import com.rinkynooble.lathe.Material;
 import com.rinkynooble.lathe.Registration;
 import com.rinkynooble.lathe.Shape;
 import com.rinkynooble.lathe.block.Eighth;
+import com.rinkynooble.lathe.block.ElbowSplit;
 import com.rinkynooble.lathe.block.LatheEighthBlock;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
 import com.rinkynooble.lathe.block.LatheQuarterBlock;
 import com.rinkynooble.lathe.block.LatheVerticalSlabBlock;
 import com.rinkynooble.lathe.block.QuarterEdge;
@@ -38,7 +40,9 @@ import static com.rinkynooble.lathe.verify.VerifyClient.server;
 /**
  * Client checks for quarters and eighths (0.3.0): a gallery of all 12 quarters and 8 eighths of three blocks, a pole
  * placed through the real client in an L of vertical slabs (and another stacked on it), a beam along a floor-wall
- * edge placed by aim and continued by fitting, and the items in the hotbar. Never shipped.
+ * edge placed by aim and continued by fitting, and the items in the hotbar. Elbows (0.4.0): a gallery of all 24 of
+ * three blocks, one placed through the real client where two beams turn a corner (fitting) and one standing on an
+ * open floor (by aim). Never shipped.
  */
 final class VerifyClientPieces {
     private VerifyClientPieces() {
@@ -48,6 +52,8 @@ final class VerifyClientPieces {
         STEPS.add(new VerifyClient.Step("build the quarter and eighth galleries and scenes", 10, () -> {
             buildGalleries();
             buildScenes();
+            buildElbowGalleries();
+            buildElbowScenes();
         }));
         for (int k = 0; k < 3; k++) {
             int index = k;
@@ -109,6 +115,8 @@ final class VerifyClientPieces {
         STEPS.add(new VerifyClient.Step("look at the beams up close", 40, () ->
                 look(new Vec3(beam.getX() + 4.2, beam.getY() + 1.6, beam.getZ() + 3.0), new Vec3(beam.getX() + 1.5, beam.getY() + 0.2, beam.getZ() + 0.3), true)));
         STEPS.add(new VerifyClient.Step("screenshot the beams", 3, () -> screenshot("lathe-quarter-beams.png")));
+
+        addElbowSteps();
 
         // The items as the inventory shows them.
         STEPS.add(new VerifyClient.Step("fill the hotbar", 30, VerifyClientPieces::fillHotbar));
@@ -264,17 +272,114 @@ final class VerifyClientPieces {
         look(new Vec3(pole.getX() + 3.2, pole.getY() + 2.4, pole.getZ() + 3.6), new Vec3(pole.getX() + 0.5, pole.getY() + 0.6, pole.getZ() + 0.5), false);
         List<Item> items = new ArrayList<>();
         Material lablink = lablink();
-        for (Shape shape : List.of(Shape.QUARTER, Shape.EIGHTH, Shape.CORNER, Shape.VSTAIRS, Shape.STAIRS, Shape.SLAB)) items.add(lablink.items.get(shape));
-        for (Material material : materials()) {
-            if (material != lablink) {
-                items.add(material.items.get(Shape.QUARTER));
-                if (items.size() < 9) items.add(material.items.get(Shape.EIGHTH));
-            }
+        for (Shape shape : List.of(Shape.ELBOW, Shape.QUARTER, Shape.EIGHTH, Shape.CORNER, Shape.VSTAIRS, Shape.STAIRS, Shape.SLAB)) items.add(lablink.items.get(shape));
+        for (Material material : elbowMaterials()) {
+            if (material != lablink && items.size() < 9) items.add(material.items.get(Shape.ELBOW));
         }
         server().execute(() -> {
             ServerPlayer player = server().getPlayerList().getPlayers().get(0);
             for (int i = 0; i < 9; i++) player.getInventory().setItem(i, i < items.size() ? new ItemStack(items.get(i)) : ItemStack.EMPTY);
         });
+    }
+
+    // ---- Elbows ----
+
+    private static void addElbowSteps() {
+        for (int k = 0; k < 3; k++) {
+            int index = k;
+            for (boolean fromNorth : new boolean[]{false, true}) {
+                String name = "lathe-elbows" + k + (fromNorth ? "-north" : "-south") + ".png";
+                STEPS.add(new VerifyClient.Step("look at elbow gallery " + k + (fromNorth ? " from the north" : " from the south"), 40, () -> {
+                    BlockPos start = elbowGallery(index);
+                    double cx = start.getX() + 7.5, cz = start.getZ() + 2.5;
+                    double side = fromNorth ? -1 : 1;
+                    look(new Vec3(cx, start.getY() + 4.5, cz + side * 7.5), new Vec3(cx, start.getY(), cz), true);
+                }));
+                STEPS.add(new VerifyClient.Step("screenshot " + name, 3, () -> screenshot(name)));
+            }
+        }
+        // Two beams turning a corner: the elbow by fitting, aiming at the floor's north-west part, where aim alone
+        // would stand an elbow against the north edge.
+        BlockPos bend = elbowGap();
+        STEPS.add(new VerifyClient.Step("aim between the beams", 30, () -> aimDown(bend, 0.3, 0.3, Shape.ELBOW)));
+        STEPS.add(new VerifyClient.Step("screenshot the bend's outline", 5, () -> screenshot("lathe-elbow-outline-bend.png")));
+        STEPS.add(new VerifyClient.Step("place the bend", 10, () -> click(bend.below(), Direction.UP)));
+        STEPS.add(new VerifyClient.Step("check the bend", 1, () -> checkPlaced(bend, elbow(Eighth.BOTTOM_NORTH_EAST, ElbowSplit.UD), "an elbow joining two beams at a corner")));
+        // On an open floor, by aim: the north strip's west end stands an elbow there, its pole at the west.
+        BlockPos standing = elbowStandingGap();
+        STEPS.add(new VerifyClient.Step("aim at the open floor's north strip", 30, () -> aimDown(standing, 0.3, 0.1, Shape.ELBOW)));
+        STEPS.add(new VerifyClient.Step("screenshot the standing elbow's outline", 5, () -> screenshot("lathe-elbow-outline-standing.png")));
+        STEPS.add(new VerifyClient.Step("place the standing elbow", 10, () -> click(standing.below(), Direction.UP)));
+        STEPS.add(new VerifyClient.Step("check the standing elbow", 1, () -> checkPlaced(standing, elbow(Eighth.BOTTOM_NORTH_WEST, ElbowSplit.NS), "an elbow standing on an open floor, by aim")));
+        STEPS.add(new VerifyClient.Step("look at the elbow scenes", 40, () ->
+                look(new Vec3(bend.getX() + 3.0, bend.getY() + 3.2, bend.getZ() + 5.5), new Vec3(bend.getX() + 2.0, bend.getY() + 0.3, bend.getZ() + 0.2), true)));
+        STEPS.add(new VerifyClient.Step("screenshot the elbow scenes", 3, () -> screenshot("lathe-elbow-scenes.png")));
+    }
+
+    /** One per material with elbows: three rows (splits ud, ew, ns) of eight (bends). */
+    private static BlockPos elbowGallery(int index) {
+        return ORIGIN.offset(-92, 0, 8 + index * 10);
+    }
+
+    private static List<Material> elbowMaterials() {
+        List<Material> materials = new ArrayList<>();
+        for (ResourceLocation id : VerifyPlatform.get().blocks().gallery()) {
+            Material material = TestBlocks.material(id);
+            if (material != null && material.has(Shape.ELBOW)) materials.add(material);
+        }
+        return materials;
+    }
+
+    private static void buildElbowGalleries() {
+        ServerLevel level = server().overworld();
+        server().execute(() -> {
+            List<Material> materials = elbowMaterials();
+            REPORT.check(materials.size() >= 3, "the test rules have elbows for three gallery blocks (got " + materials.size() + ")");
+            for (int k = 0; k < materials.size(); k++) {
+                Material material = materials.get(k);
+                BlockPos start = elbowGallery(k);
+                boolean glass = VerifyPlatform.get().blocks().isGlass(material.sourceId);
+                clear(level, start.offset(-3, 0, -3), start.offset(18, 8, 7));
+                BlockState floor = glass ? Blocks.RED_WOOL.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState();
+                fill(level, start.offset(-2, -1, -2), start.offset(16, -1, 6), floor);
+                Block elbow = material.block(Shape.ELBOW);
+                Eighth[] bends = Eighth.values();
+                ElbowSplit[] splits = ElbowSplit.values();
+                for (int row = 0; row < splits.length; row++) {
+                    for (int i = 0; i < bends.length; i++) {
+                        level.setBlock(start.offset(i * 2, 0, row * 2), elbow.defaultBlockState()
+                                .setValue(LatheElbowBlock.EIGHTH, bends[i]).setValue(LatheElbowBlock.SPLIT, splits[row]), 18);
+                    }
+                }
+            }
+        });
+    }
+
+    /** Where two beams meet: one coming from the west along the north edge, one from the south along the east edge. */
+    private static BlockPos elbowGap() {
+        return ORIGIN.offset(-92, 0, -14);
+    }
+
+    /** Open floor east of the beams. */
+    private static BlockPos elbowStandingGap() {
+        return elbowGap().east(4);
+    }
+
+    private static void buildElbowScenes() {
+        ServerLevel level = server().overworld();
+        BlockPos bend = elbowGap();
+        server().execute(() -> {
+            clear(level, bend.offset(-4, 0, -6), bend.offset(8, 8, 6));
+            fill(level, bend.offset(-4, -1, -6), bend.offset(8, -1, 6), Blocks.SMOOTH_STONE.defaultBlockState());
+            for (int i = 1; i <= 3; i++) {
+                level.setBlock(bend.west(i), quarter(QuarterEdge.BOTTOM_NORTH), 18);
+                level.setBlock(bend.south(i), quarter(QuarterEdge.BOTTOM_EAST), 18);
+            }
+        });
+    }
+
+    private static BlockState elbow(Eighth bend, ElbowSplit split) {
+        return lablink().block(Shape.ELBOW).defaultBlockState().setValue(LatheElbowBlock.EIGHTH, bend).setValue(LatheElbowBlock.SPLIT, split);
     }
 
     private static void clear(ServerLevel level, BlockPos from, BlockPos to) {

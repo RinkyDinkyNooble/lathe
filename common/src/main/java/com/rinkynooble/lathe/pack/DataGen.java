@@ -58,7 +58,7 @@ public final class DataGen {
                 switch (shape) {
                     case SLAB -> blockTags.computeIfAbsent(new ResourceLocation("slabs"), k -> new ArrayList<>()).add(id.toString());
                     case STAIRS -> blockTags.computeIfAbsent(new ResourceLocation("stairs"), k -> new ArrayList<>()).add(id.toString());
-                    case VSLAB, VSTAIRS, CORNER, QUARTER, EIGHTH -> blockTags.computeIfAbsent(new ResourceLocation("lostcities", "rotatable"), k -> new ArrayList<>()).add(id.toString());
+                    case VSLAB, VSTAIRS, CORNER, QUARTER, EIGHTH, ELBOW -> blockTags.computeIfAbsent(new ResourceLocation("lostcities", "rotatable"), k -> new ArrayList<>()).add(id.toString());
                 }
                 for (String tag : sourceToolTags.getOrDefault(material.sourceId, Set.of())) {
                     blockTags.computeIfAbsent(new ResourceLocation(tag), k -> new ArrayList<>()).add(id.toString());
@@ -87,6 +87,7 @@ public final class DataGen {
             case SLAB, VSLAB -> 2;
             case QUARTER -> 4;
             case EIGHTH -> 8;
+            case ELBOW -> 2; // three eighths each: two fit
             case STAIRS, VSTAIRS, CORNER -> 1;
         };
     }

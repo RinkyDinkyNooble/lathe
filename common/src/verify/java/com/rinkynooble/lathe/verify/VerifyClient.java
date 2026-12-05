@@ -7,7 +7,9 @@ import com.rinkynooble.lathe.Shape;
 import com.rinkynooble.lathe.block.CornerType;
 import com.rinkynooble.lathe.block.Eighth;
 import com.rinkynooble.lathe.block.LatheCornerBlock;
+import com.rinkynooble.lathe.block.ElbowSplit;
 import com.rinkynooble.lathe.block.LatheEighthBlock;
+import com.rinkynooble.lathe.block.LatheElbowBlock;
 import com.rinkynooble.lathe.block.LatheQuarterBlock;
 import com.rinkynooble.lathe.block.LatheVerticalSlabBlock;
 import com.rinkynooble.lathe.block.LatheVerticalStairBlock;
@@ -233,6 +235,17 @@ public final class VerifyClient {
                     "a glass pole shows its top under a beam that doesn't cover it");
             REPORT.check(piece.skipRendering(bottom, Direction.WEST), "a glass eighth hides its side against a glass bottom slab");
             REPORT.check(!piece.skipRendering(top, Direction.WEST), "a glass eighth shows its side against a glass top slab");
+        }
+        Block glassElbow = glass.block(Shape.ELBOW);
+        REPORT.check(glassElbow != null, "the test rules have elbows for " + glass.sourceId);
+        if (glassElbow != null) {
+            // Lying flat at the bottom, bent at the north-west: its west side is the bottom half of that face.
+            BlockState flat = glassElbow.defaultBlockState().setValue(LatheElbowBlock.EIGHTH, Eighth.BOTTOM_NORTH_WEST).setValue(LatheElbowBlock.SPLIT, ElbowSplit.UD);
+            REPORT.check(flat.skipRendering(source, Direction.WEST), "a glass elbow hides its side against the glass block");
+            REPORT.check(flat.skipRendering(bottom, Direction.WEST), "a glass elbow hides its side against a glass bottom slab");
+            REPORT.check(!flat.skipRendering(top, Direction.WEST), "a glass elbow shows its side against a glass top slab");
+            REPORT.check(flat.skipRendering(flat.setValue(LatheElbowBlock.EIGHTH, Eighth.BOTTOM_NORTH_EAST), Direction.WEST),
+                    "two glass elbows bent toward each other hide the faces between them");
         }
         BlockState stoneSlab = stone.block(Shape.SLAB).defaultBlockState();
         REPORT.check(!stoneSlab.skipRendering(stoneSlab, Direction.EAST), "an opaque source's slabs don't use glass face hiding");

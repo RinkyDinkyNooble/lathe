@@ -1,6 +1,6 @@
 # Lathe
 
-Lathe makes **slabs, vertical slabs, stairs, vertical stairs, corners, quarters and eighths for the blocks you choose**, from any mod. List the blocks in a small rules file and each one gets real shaped blocks that <span style="color:#2dc26b"><strong>look, sound and mine like the original</strong></span>, with recipes, drops and tags. It's for modpacks whose builders and city palettes need shapes that the block's own mod never added. It runs on **Forge, NeoForge, Fabric and Quilt**, with the same rules files and block ids on each.
+Lathe makes **slabs, vertical slabs, stairs, vertical stairs, corners, quarters, eighths and elbows for the blocks you choose**, from any mod. List the blocks in a small rules file and each one gets real shaped blocks that <span style="color:#2dc26b"><strong>look, sound and mine like the original</strong></span>, with recipes, drops and tags. It's for modpacks whose builders and city palettes need shapes that the block's own mod never added. It runs on **Forge, NeoForge, Fabric and Quilt**, with the same rules files and block ids on each.
 
 ***
 
@@ -23,7 +23,7 @@ One line per block in `config/lathe/`, the shapes first:
 
 <pre>
 <span style="color:#3598db"># Shapes vanilla doesn't have</span>
-slab stairs vslab vstairs corners quarters eighths minecraft:calcite
+slab stairs vslab vstairs corners quarters eighths elbows minecraft:calcite
 slab vslab minecraft:*_concrete
 slab vstairs minecraft:glass nocombine
 </pre>
@@ -44,6 +44,7 @@ slab vstairs minecraft:glass nocombine
 *   **Corners** fill the gap where stairs and vertical stairs meet: the piece that fits where they overlap, or, sneaking, the piece that covers both. With nothing to fit, the corner goes where you aim.
 *   **Quarters** fit too: the upright pole where two vertical slabs meet, or the next length of a beam or pole. With nothing to fit, or sneaking, a corner of a floor gives a pole and an edge a beam.
 *   **Eighths** fill the spot where three slabs meet, or go in the quarter of the face you aim at.
+*   **Elbows**, three eighths in an L, join two beams turning a corner or a pole meeting a beam. With nothing to fit, or sneaking, a corner of the face lays one flat and an edge stands one up. Elbows are new in 0.4.0 and not in every file yet; each file's changelog says.
 *   **Double slabs break one half at a time**, and the outline shows which half.
 *   **An outline previews** the piece you're about to place.
 
@@ -92,7 +93,7 @@ slab vstairs minecraft:glass nocombine
 
 ## Lost Cities
 
-Every shape has an id that never changes, like `lathe:minecraft__calcite_stairs`, so Lost Cities palettes can use them with a state (`[facing=north,half=bottom]`). Stairs, vertical slabs, vertical stairs, corners, quarters and eighths turn with the parts Lost Cities rotates. Corners, quarters and eighths never change shape when their neighbours change, so they stay as the palette says.
+Every shape has an id that never changes, like `lathe:minecraft__calcite_stairs`, so Lost Cities palettes can use them with a state (`[facing=north,half=bottom]`). Stairs, vertical slabs, vertical stairs, corners, quarters, eighths and elbows turn with the parts Lost Cities rotates. Corners, quarters, eighths and elbows never change shape when their neighbours change, so they stay as the palette says.
 
 It works on every loader The Lost Cities exists for, and on Fabric also with the [Fabric port of The Lost Cities](https://www.curseforge.com/minecraft/mc-mods/lostcities-fabric).
 

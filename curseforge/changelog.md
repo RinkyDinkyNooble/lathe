@@ -1,3 +1,12 @@
+## 0.4.0 (2026-12-05)
+
+For Minecraft 1.20.1 (Forge 47.4.10 or later; the Fabric file also runs on 1.20 and on Quilt). The 1.21 and later files stay 0.3.0 for now.
+
+- Added: elbows, a new `elbows` rule word. One block per source holds 24 elbows: three eighths in an L, lying flat (two beams meeting at a corner, the top step of an inner stair) or standing up (a pole with a foot).
+- Added: an elbow fits its neighbours when placed: the bend where two beams turn a corner, the turn where a pole meets a beam, or where stairs meet a wall. Sneaking, or with nothing to fit, it goes where you aim: a corner of the face lays it flat there, an edge stands it up against that edge.
+- Added: elbows rotate and mirror in structures and Lost Cities parts, never change shape from their neighbours, and come with a stonecutter recipe (2 per block), drops and tool tags.
+- Existing ids and states are unchanged. A rules file with `elbows` still loads on 0.3.0 files: they skip the word with a warning.
+
 ## 0.3.0 for Minecraft 1.21 to 26.3 (2026-11-19)
 
 Lathe 0.3.0 for Fabric, NeoForge and Forge on Minecraft 1.21 and 1.21.1, 1.21.11, 26.1 to 26.1.2, 26.2 and 26.3: one file per loader and version. On 1.21 and 1.21.1 the Fabric file also runs on Quilt, with Quilted Fabric API (an alpha for those versions).
